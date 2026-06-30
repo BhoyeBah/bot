@@ -1,0 +1,19 @@
+# Core
+numpy>=1.26
+pandas>=2.1
+PyYAML>=6.0
+pydantic>=2.6
+pydantic-settings>=2.2
+python-dotenv>=1.0
+
+# API / dashboard backend
+fastapi>=0.110
+uvicorn[standard]>=0.29
+
+# Broker bridge (Windows only — install on the MT5 VPS).
+# The package is NOT importable on Linux; the bot degrades gracefully to the
+# paper broker when it is absent. Uncomment on the Windows trading host:
+# MetaTrader5>=5.0.45
+
+# Dev / test
+pytest>=8.0

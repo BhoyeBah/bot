@@ -1,0 +1,35 @@
+# Stack de supervision (Linux) : API/dashboard + base de données séries
+# temporelles. Le moteur LIVE reste sur le VPS Windows (terminal MT5).
+services:
+  api:
+    build: .
+    container_name: goldbot-api
+    env_file: .env
+    environment:
+      GOLDBOT_MODE: paper           # 'live' uniquement sur l'hôte Windows MT5
+      GOLDBOT_API_PORT: "8000"
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./config:/app/config:ro
+      - ./logs:/app/logs
+      - ./data:/app/data
+    restart: unless-stopped
+    depends_on:
+      - db
+
+  db:
+    image: timescale/timescaledb:latest-pg16
+    container_name: goldbot-db
+    environment:
+      POSTGRES_USER: goldbot
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-goldbot}
+      POSTGRES_DB: goldbot
+    ports:
+      - "5432:5432"
+    volumes:
+      - goldbot-pgdata:/var/lib/postgresql/data
+    restart: unless-stopped
+
+volumes:
+  goldbot-pgdata:

@@ -1,0 +1,102 @@
+# =====================================================================
+# GoldBot — Configuration fonctionnelle (non secrète).
+# Les secrets (login/mot de passe broker, jetons) vivent dans .env.
+# =====================================================================
+
+symbol: XAUUSD
+# Granularité de la boucle de trading.
+timeframe: M15
+# Intervalle (secondes) de la boucle live d'interrogation du terminal.
+loop_interval_seconds: 5
+
+# --- Spécifications de contrat de secours (fallback). ---
+# En live, ces valeurs sont écrasées dynamiquement par symbol_info() du
+# terminal MT5 (CDC §7.2 / §11.1). Elles servent au paper trading / backtest.
+contract:
+  contract_size: 100          # onces par lot standard XAUUSD chez XM
+  point: 0.01                 # plus petite variation de prix
+  digits: 2
+  volume_min: 0.01
+  volume_max: 50.0
+  volume_step: 0.01
+  # Valeur d'un "point" (0.01) pour 1.0 lot, en USD du compte.
+  # XAUUSD: contract_size 100 * point 0.01 = 1.0 USD / point / lot.
+  point_value_per_lot: 1.0
+
+# --- Gestion du risque (CDC §7). Composant critique, non contournable. ---
+risk:
+  risk_per_trade_pct: 1.0          # % du capital risqué par trade
+  max_open_positions: 3            # positions simultanées max sur XAUUSD
+  max_daily_drawdown_pct: 5.0      # arrêt auto de la journée si atteint
+  max_global_drawdown_pct: 15.0    # arrêt complet + notification
+  max_spread_points: 50            # pas d'entrée si spread > seuil (en points)
+  atr_period: 14
+  atr_stop_multiplier: 2.0         # SL = entry +/- mult * ATR
+  take_profit_rr: 1.5              # TP = RR * distance SL (risk/reward)
+  # Bornes de sécurité absolues sur la taille de position (lots).
+  min_lot: 0.01
+  max_lot: 5.0
+
+# --- Évitement des annonces macro à fort impact (CDC §6 / §7.1). ---
+news:
+  enabled: true
+  block_minutes_before: 15
+  block_minutes_after: 15
+  # Calendrier statique de secours (UTC). En production, brancher un flux.
+  # Format: "YYYY-MM-DD HH:MM"
+  high_impact_events: []
+
+# --- Sessions de marché (UTC). Utilisé par la stratégie breakout. ---
+sessions:
+  asian:   { start: "00:00", end: "07:00" }
+  london:  { start: "07:00", end: "16:00" }
+  newyork: { start: "13:00", end: "22:00" }
+
+# --- Stratégies (architecture plugin, CDC §5.2.2 / §6). ---
+# Chaque stratégie a un capital alloué (poids) et des paramètres propres.
+strategies:
+  trend_following:
+    enabled: true
+    weight: 0.4
+    timeframe: H1
+    params:
+      ema_fast: 50
+      ema_slow: 200
+      adx_period: 14
+      adx_threshold: 20
+
+  mean_reversion:
+    enabled: true
+    weight: 0.3
+    timeframe: M15
+    params:
+      rsi_period: 14
+      rsi_overbought: 70
+      rsi_oversold: 30
+      bb_period: 20
+      bb_std: 2.5
+
+  breakout:
+    enabled: true
+    weight: 0.3
+    timeframe: M15
+    params:
+      range_session: asian
+      breakout_session: london
+      buffer_points: 10
+
+# --- Filtre macro USD / taux réels (biais directionnel, pas signal direct). ---
+macro_filter:
+  enabled: false       # désactivé tant qu'un flux DXY/taux n'est pas branché
+  bias: neutral        # long | short | neutral (override manuel possible)
+
+# --- Critères de validation avant passage en réel (CDC §8.2). ---
+validation:
+  min_profit_factor: 1.3
+  max_drawdown_pct: 20.0
+  min_backtest_years: 3
+  min_paper_months: 6
+
+logging:
+  level: INFO
+  audit_file: logs/audit.jsonl

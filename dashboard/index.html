@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>GoldBot — Supervision XAUUSD</title>
+  <style>
+    :root { --bg:#0b0e14; --card:#151a23; --fg:#e6e6e6; --muted:#8a93a3;
+            --gold:#e7b53c; --green:#3ad29f; --red:#ff6b6b; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: system-ui, sans-serif; background:var(--bg); color:var(--fg); }
+    header { display:flex; align-items:center; justify-content:space-between;
+             padding:16px 24px; border-bottom:1px solid #222a36; }
+    h1 { font-size:18px; margin:0; color:var(--gold); }
+    .pill { padding:4px 10px; border-radius:999px; font-size:12px; background:#222a36; }
+    .pill.on { background:rgba(58,210,159,.15); color:var(--green); }
+    .pill.off { background:rgba(255,107,107,.15); color:var(--red); }
+    main { padding:24px; display:grid; gap:16px;
+           grid-template-columns: repeat(auto-fit, minmax(220px,1fr)); }
+    .card { background:var(--card); border:1px solid #222a36; border-radius:12px; padding:16px; }
+    .card h2 { font-size:12px; text-transform:uppercase; letter-spacing:.05em;
+               color:var(--muted); margin:0 0 8px; }
+    .big { font-size:26px; font-weight:600; }
+    .row { display:flex; justify-content:space-between; padding:4px 0; font-size:14px; }
+    table { width:100%; border-collapse:collapse; font-size:13px; }
+    th,td { text-align:left; padding:6px 8px; border-bottom:1px solid #222a36; }
+    .full { grid-column: 1 / -1; }
+    .pos { color:var(--green); } .neg { color:var(--red); }
+    button { background:var(--red); color:#fff; border:0; padding:10px 16px;
+             border-radius:8px; font-weight:600; cursor:pointer; }
+    button.reset { background:#2d6cdf; }
+    input { background:#0b0e14; border:1px solid #222a36; color:var(--fg);
+            padding:8px; border-radius:6px; width:160px; }
+    .controls { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>● GoldBot — XAUUSD</h1>
+    <div class="controls">
+      <span id="mode" class="pill">—</span>
+      <span id="run" class="pill">—</span>
+      <span id="ks" class="pill">Kill switch: —</span>
+    </div>
+  </header>
+
+  <main>
+    <div class="card"><h2>Équity</h2><div id="equity" class="big">—</div></div>
+    <div class="card"><h2>Solde</h2><div id="balance" class="big">—</div></div>
+    <div class="card"><h2>P&L réalisé</h2><div id="pnl" class="big">—</div></div>
+    <div class="card"><h2>Positions ouvertes</h2><div id="open" class="big">—</div></div>
+
+    <div class="card">
+      <h2>Performance</h2>
+      <div class="row"><span>Trades</span><span id="m_trades">—</span></div>
+      <div class="row"><span>Win rate</span><span id="m_wr">—</span></div>
+      <div class="row"><span>Profit factor</span><span id="m_pf">—</span></div>
+      <div class="row"><span>Max drawdown</span><span id="m_dd">—</span></div>
+    </div>
+
+    <div class="card">
+      <h2>Dernier signal</h2>
+      <div id="signal">—</div>
+    </div>
+
+    <div class="card full">
+      <h2>Contrôles d'urgence</h2>
+      <div class="controls">
+        <input id="token" type="password" placeholder="Jeton API" />
+        <button onclick="control('kill')">⛔ Kill switch</button>
+        <button class="reset" onclick="control('reset-kill')">Réarmer</button>
+      </div>
+    </div>
+
+    <div class="card full">
+      <h2>Positions</h2>
+      <table id="positions"><thead><tr>
+        <th>Stratégie</th><th>Sens</th><th>Volume</th><th>Entrée</th><th>SL</th><th>TP</th>
+      </tr></thead><tbody></tbody></table>
+    </div>
+
+    <div class="card full">
+      <h2>Derniers trades</h2>
+      <table id="trades"><thead><tr>
+        <th>Stratégie</th><th>Sens</th><th>P&L</th><th>Motif</th><th>Clôture</th>
+      </tr></thead><tbody></tbody></table>
+    </div>
+  </main>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const fmt = (n) => (n === undefined || n === null) ? "—" : Number(n).toLocaleString();
+
+    async function refresh() {
+      try {
+        const [st, perf, pos, tr] = await Promise.all([
+          fetch("/status").then(r => r.json()),
+          fetch("/performance").then(r => r.json()),
+          fetch("/positions").then(r => r.json()),
+          fetch("/trades?limit=20").then(r => r.json()),
+        ]);
+
+        $("mode").textContent = "Mode: " + (st.mode || "—");
+        $("run").textContent = st.running ? "EN MARCHE" : "ARRÊTÉ";
+        $("run").className = "pill " + (st.running ? "on" : "off");
+        const ks = st.kill_switch || {};
+        $("ks").textContent = "Kill switch: " + (ks.engaged ? "ACTIF" : "OK");
+        $("ks").className = "pill " + (ks.engaged ? "off" : "on");
+
+        $("equity").textContent = fmt(st.equity);
+        $("balance").textContent = fmt(st.balance);
+        $("open").textContent = st.open_positions ?? pos.length;
+
+        $("pnl").textContent = fmt(perf.realized_pnl);
+        $("pnl").className = "big " + ((perf.realized_pnl || 0) >= 0 ? "pos" : "neg");
+        $("m_trades").textContent = perf.trades;
+        $("m_wr").textContent = perf.win_rate + "%";
+        $("m_pf").textContent = perf.profit_factor;
+        $("m_dd").textContent = perf.max_drawdown_pct + "%";
+
+        $("signal").textContent = st.last_signal
+          ? `${st.last_signal.strategy} → ${st.last_signal.side} (conf. ${st.last_signal.confidence}) — ${st.last_signal.reason}`
+          : "aucun";
+
+        $("positions").querySelector("tbody").innerHTML = pos.map(p =>
+          `<tr><td>${p.strategy}</td><td>${p.side}</td><td>${p.volume}</td>
+           <td>${p.entry}</td><td>${p.sl}</td><td>${p.tp}</td></tr>`).join("");
+
+        $("trades").querySelector("tbody").innerHTML = tr.slice().reverse().map(t =>
+          `<tr><td>${t.strategy}</td><td>${t.side}</td>
+           <td class="${t.pnl >= 0 ? 'pos':'neg'}">${t.pnl}</td>
+           <td>${t.reason}</td><td>${(t.close_time||'').slice(0,19)}</td></tr>`).join("");
+      } catch (e) { console.error(e); }
+    }
+
+    async function control(action) {
+      const token = $("token").value;
+      const r = await fetch(`/control/${action}`, {
+        method: "POST", headers: { "x-api-token": token },
+      });
+      if (r.status === 401) alert("Jeton invalide.");
+      refresh();
+    }
+
+    refresh();
+    setInterval(refresh, 3000);
+  </script>
+</body>
+</html>
