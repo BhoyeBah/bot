@@ -24,7 +24,10 @@ secrets/
 
 # Data & runtime artifacts
 data/cache/
-data/historical/
+data/historical/*
+# … sauf les jeux XAUUSD réels versionnés pour reproductibilité (backtest/optim)
+!data/historical/XAUUSD_H1.csv
+!data/historical/XAUUSD_D1.csv
 logs/
 *.log
 *.db

@@ -38,3 +38,7 @@ addopts = "-q"
 [tool.ruff]
 line-length = 100
 target-version = "py311"
+
+[tool.ruff.lint.per-file-ignores]
+# Scripts de recherche : style compact toléré (statements multiples, `l` = low).
+"scripts/*.py" = ["E701", "E702", "E741"]

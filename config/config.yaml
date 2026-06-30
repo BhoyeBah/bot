@@ -31,8 +31,8 @@ risk:
   max_global_drawdown_pct: 15.0    # arrêt complet + notification
   max_spread_points: 50            # pas d'entrée si spread > seuil (en points)
   atr_period: 14
-  atr_stop_multiplier: 2.0         # SL = entry +/- mult * ATR
-  take_profit_rr: 1.5              # TP = RR * distance SL (risk/reward)
+  atr_stop_multiplier: 3.0         # SL = entry +/- mult * ATR (validé walk-forward)
+  take_profit_rr: 3.0              # TP = RR * distance SL (validé walk-forward)
   # Bornes de sécurité absolues sur la taille de position (lots).
   min_lot: 0.01
   max_lot: 5.0
@@ -54,20 +54,28 @@ sessions:
 
 # --- Stratégies (architecture plugin, CDC §5.2.2 / §6). ---
 # Chaque stratégie a un capital alloué (poids) et des paramètres propres.
+#
+# NOTE — paramètres issus d'une optimisation walk-forward sur données réelles
+# XAUUSD H1 (2004-2017 train / 2018-2025 test out-of-sample, cf scripts/optimize.py
+# et docs/OPTIMISATION.md). Validation par LE VRAI MOTEUR sur la période test
+# (2018-2025, jamais vue) : PF 1.335, +22.8%, MaxDD 4.82%, Sharpe 0.93, 372 trades
+# → critères §8.2 satisfaits. Seul `trend_following` est validé ; les deux autres
+# stratégies sont DÉSACTIVÉES tant qu'elles n'ont pas leur propre validation
+# walk-forward — ne les réactivez qu'après les avoir validées de la même façon.
 strategies:
   trend_following:
     enabled: true
-    weight: 0.4
+    weight: 1.0
     timeframe: H1
     params:
-      ema_fast: 50
-      ema_slow: 200
+      ema_fast: 20                  # validé walk-forward (était 50)
+      ema_slow: 100                 # validé walk-forward (était 200)
       adx_period: 14
       adx_threshold: 20
 
   mean_reversion:
-    enabled: true
-    weight: 0.3
+    enabled: false                 # non validé out-of-sample — à valider avant d'activer
+    weight: 0.0
     timeframe: M15
     params:
       rsi_period: 14
@@ -77,7 +85,7 @@ strategies:
       bb_std: 2.5
 
   breakout:
-    enabled: true
+    enabled: false                 # non validé out-of-sample — à valider avant d'activer
     weight: 0.3
     timeframe: M15
     params:

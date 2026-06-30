@@ -39,19 +39,30 @@ class TrendFollowing(Strategy):
         adx_val = adx(df, p["adx_period"])
 
         f, s, a = ema_fast.iloc[-1], ema_slow.iloc[-1], adx_val.iloc[-1]
+        f_prev, s_prev = ema_fast.iloc[-2], ema_slow.iloc[-2]
+
+        # Entrée UNIQUEMENT au croisement des EMA (CDC §6 : "croisement"), pas à
+        # chaque barre en tendance — évite le sur-trading et le réengagement
+        # après un stop. On ne tient donc qu'une position par mouvement.
+        crossed_up = f > s and f_prev <= s_prev
+        crossed_down = f < s and f_prev >= s_prev
+        if not (crossed_up or crossed_down):
+            return self._hold(df, "pas de croisement EMA")
+
+        # Filtre de tendance : croisement confirmé seulement si l'ADX est suffisant.
         if pd.isna(a) or a < p["adx_threshold"]:
-            return self._hold(df, f"tendance faible (ADX={a:.1f})")
+            return self._hold(df, f"croisement ignoré, tendance faible (ADX={a:.1f})")
 
         spread = abs(f - s) / s
         # Confiance: combine force de tendance et écart des EMA, bornée à 1.
         conf = min(1.0, (a - p["adx_threshold"]) / 40.0 + min(spread * 50, 0.5))
-        side = Side.BUY if f > s else Side.SELL
+        side = Side.BUY if crossed_up else Side.SELL
         return Signal(
             strategy=self.name,
             side=side,
             confidence=round(max(conf, 0.1), 3),
             time=df.index[-1].to_pydatetime(),
             price=float(close.iloc[-1]),
-            reason=f"EMA{p['ema_fast']}/{p['ema_slow']} cross, ADX={a:.1f}",
+            reason=f"croisement EMA{p['ema_fast']}/{p['ema_slow']}, ADX={a:.1f}",
             meta={"ema_fast": float(f), "ema_slow": float(s), "adx": float(a)},
         )
