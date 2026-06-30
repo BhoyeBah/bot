@@ -8,6 +8,7 @@ services:
     environment:
       GOLDBOT_MODE: paper           # 'live' uniquement sur l'hôte Windows MT5
       GOLDBOT_API_PORT: "8000"
+      GOLDBOT_AUTOSTART: "1"         # démarre le moteur automatiquement au boot
     ports:
       - "8000:8000"
     volumes:
@@ -15,6 +16,12 @@ services:
       - ./logs:/app/logs
       - ./data:/app/data
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
     depends_on:
       - db
 

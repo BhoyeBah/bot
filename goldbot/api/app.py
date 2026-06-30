@@ -9,6 +9,7 @@ Lancer : `uvicorn goldbot.api.app:app` après avoir initialisé le moteur via
 """
 from __future__ import annotations
 
+import os
 import threading
 from contextlib import asynccontextmanager
 from typing import Optional
@@ -139,4 +140,6 @@ def create_app(engine: Optional[TradingEngine] = None, auto_start: bool = False)
 
 
 # Application ASGI par défaut (uvicorn goldbot.api.app:app).
-app = create_app()
+# GOLDBOT_AUTOSTART=1 démarre le moteur automatiquement au boot (service VPS).
+_AUTOSTART = os.getenv("GOLDBOT_AUTOSTART", "").lower() in ("1", "true", "yes", "on")
+app = create_app(auto_start=_AUTOSTART)

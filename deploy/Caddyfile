@@ -1,0 +1,24 @@
+# Reverse proxy HTTPS pour le dashboard GoldBot (CDC §13 : TLS obligatoire).
+# Caddy obtient et renouvelle automatiquement un certificat Let's Encrypt.
+#
+# Remplacez le domaine par le vôtre et pointez son DNS (A/AAAA) vers le VPS.
+# Lancement : caddy run --config /etc/caddy/Caddyfile
+#
+# Le dashboard est en lecture seule ; les contrôles (kill switch) restent
+# protégés par le jeton x-api-token côté application. On ajoute en plus une
+# protection Basic Auth optionnelle au niveau du proxy (décommentez).
+
+goldbot.exemple.com {
+    encode gzip
+    reverse_proxy localhost:8000
+
+    # Authentification basique optionnelle (générer le hash avec:
+    #   caddy hash-password --plaintext 'VotreMotDePasse')
+    # basic_auth {
+    #     admin <HASH_BCRYPT>
+    # }
+
+    log {
+        output file /var/log/caddy/goldbot.log
+    }
+}

@@ -1,0 +1,36 @@
+# Service systemd pour GoldBot (déploiement Linux SANS Docker).
+# Lance l'API + dashboard + moteur paper en service permanent, redémarrage auto.
+#
+# Installation :
+#   sudo cp deploy/goldbot.service /etc/systemd/system/goldbot.service
+#   # adapter User/WorkingDirectory/chemins ci-dessous
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now goldbot
+#   sudo systemctl status goldbot
+#   journalctl -u goldbot -f          # logs en direct
+
+[Unit]
+Description=GoldBot - Bot de trading XAUUSD (API + dashboard + moteur paper)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=goldbot
+Group=goldbot
+WorkingDirectory=/opt/goldbot
+EnvironmentFile=/opt/goldbot/.env
+Environment=GOLDBOT_MODE=paper
+Environment=GOLDBOT_AUTOSTART=1
+# Démarre uvicorn via le venv du projet.
+ExecStart=/opt/goldbot/.venv/bin/uvicorn goldbot.api.app:app --host 0.0.0.0 --port 8000
+Restart=always
+RestartSec=5
+# Durcissement (CDC §13).
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

@@ -241,7 +241,8 @@ def build_engine(config: Config) -> TradingEngine:
         log.info("Mode LIVE: broker XM/MT5 connecté. Spec=%s", spec)
     else:
         spec = config.fallback_symbol_spec()
-        feed = SimulatedFeed(spec, bars=8000, timeframe=config.timeframe)
+        # Flux continu : le service paper tourne en permanence (VPS 24/7).
+        feed = SimulatedFeed(spec, bars=8000, timeframe=config.timeframe, continuous=True)
         broker = PaperBroker(spec, initial_balance=config.initial_balance)
-        log.info("Mode PAPER: flux simulé + paper broker.")
+        log.info("Mode PAPER: flux simulé continu + paper broker.")
     return TradingEngine(config, feed, broker)

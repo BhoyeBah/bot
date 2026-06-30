@@ -80,6 +80,8 @@ class SimulatedFeed(MarketDataFeed):
         timeframe: str = "M15",
         seed: int | None = 42,
         warmup: int = 250,
+        continuous: bool = False,
+        chunk: int = 2000,
     ):
         self._spec = spec
         self._df = (
@@ -89,6 +91,11 @@ class SimulatedFeed(MarketDataFeed):
         )
         self._tf = timeframe
         self._cursor = min(warmup, len(self._df) - 1)
+        # Mode continu : régénère des barres à la volée pour un service permanent
+        # (paper trading 24/7 sur VPS). Le flux ne s'épuise jamais.
+        self._continuous = continuous
+        self._chunk = chunk
+        self._seed = seed if seed is not None else 0
 
     def symbol_spec(self) -> SymbolSpec:
         return self._spec
@@ -107,11 +114,35 @@ class SimulatedFeed(MarketDataFeed):
 
     # --- Contrôle du déroulé (spécifique au flux simulé) ---
     def advance(self) -> bool:
-        """Avance d'une barre. Renvoie False si fin des données."""
+        """Avance d'une barre. Renvoie False si fin des données.
+
+        En mode continu, génère un nouveau bloc de barres plutôt que de
+        s'arrêter — le service de paper trading tourne alors indéfiniment.
+        """
         if self._cursor >= len(self._df) - 1:
-            return False
+            if not self._continuous:
+                return False
+            self._extend()
         self._cursor += 1
         return True
+
+    def _extend(self) -> None:
+        """Génère un bloc de barres prolongeant la série courante."""
+        last = self._df.iloc[-1]
+        step = Timeframe(self._tf).seconds
+        next_start = last.name.to_pydatetime() + timedelta(seconds=step)
+        self._seed += 1
+        block = generate_ohlc(
+            self._chunk, timeframe=self._tf, start_price=float(last["close"]),
+            seed=self._seed, start=next_start,
+        )
+        self._df = pd.concat([self._df, block])
+        # Borne la mémoire : ne conserve qu'une fenêtre glissante récente.
+        max_keep = self._chunk * 5
+        if len(self._df) > max_keep:
+            drop = len(self._df) - max_keep
+            self._df = self._df.iloc[drop:]
+            self._cursor -= drop
 
     @property
     def exhausted(self) -> bool:

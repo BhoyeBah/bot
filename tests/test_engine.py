@@ -16,6 +16,16 @@ def test_paper_engine_runs_without_error(monkeypatch):
     assert "equity" in engine.state.extra
 
 
+def test_continuous_feed_runs_beyond_initial_data(monkeypatch):
+    """Le moteur paper doit tourner sans s'épuiser (service VPS 24/7)."""
+    monkeypatch.setenv("GOLDBOT_MODE", "paper")
+    config = load_config()
+    engine = build_engine(config)
+    # 9000 > 8000 barres initiales : sans le mode continu, le moteur s'arrêterait.
+    engine.run(max_iterations=9000)
+    assert engine.state.iterations == 9000
+
+
 def test_kill_switch_flattens(monkeypatch):
     monkeypatch.setenv("GOLDBOT_MODE", "paper")
     config = load_config()
